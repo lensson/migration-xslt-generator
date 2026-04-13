@@ -12,7 +12,7 @@ Cross-platform compatible (Windows, Linux, macOS).
 import subprocess
 import os
 import sys
-from datetime import datetime
+import re
 from typing import List, Dict, Optional, Tuple
 
 
@@ -72,8 +72,11 @@ def find_yang_changes(limit: int = 10, user: Optional[str] = None) -> List[Dict]
     if returncode != 0 or not output.strip():
         return []
 
-    # Parse commits
+    # Parse commits - only take top 3
+    count = 0
     for line in output.strip().split('\n'):
+        if count >= 3:
+            break
         if '|' not in line:
             continue
         
@@ -98,8 +101,9 @@ def find_yang_changes(limit: int = 10, user: Optional[str] = None) -> List[Dict]
                     'dels': dels,
                     'file_count': len(yang_files)
                 })
+                count += 1
 
-    return commits[:3]  # Return only top 3
+    return commits
 
 
 def get_yang_files_for_rev(rev: str) -> Tuple[List[str], int, int]:
@@ -130,20 +134,20 @@ def get_yang_files_for_rev(rev: str) -> Tuple[List[str], int, int]:
     return yang_files, max(0, total_adds - 1), total_dels  # Subtract 1 for the diff header line
 
 
-def print_changetable(commits: List[Dict]) -> None:
-    """Print commits in a formatted table."""
+def build_table(commits: List[Dict]) -> None:
+    """Build and print the commits table using printf-style formatting."""
     if not commits:
         print("No commits with YANG files found")
         return
 
-    # Calculate column widths
+    # Column widths: content-only (no padding)
     col_widths = {
-        'idx': 3,
-        'rev': 10,
-        'node': 12,
-        'date': 16,
-        'desc': 0,
-        'file': 14
+        'idx': 3,      # #
+        'rev': 10,     # Changeset
+        'node': 12,    # Node
+        'date': 16,    # Date
+        'desc': 0,     # Description
+        'file': 14     # YANG Files (file|+add/-del)
     }
     
     max_desc_len = 0
@@ -151,45 +155,35 @@ def print_changetable(commits: List[Dict]) -> None:
     
     for commit in commits:
         max_desc_len = max(max_desc_len, len(commit['desc']))
-    
-    col_widths['desc'] = min(max_desc_len, 65)
-    
-    for commit in commits:
         for f in commit['files']:
             basename = os.path.basename(f)
-            max_file_len = max(max_file_len, len(f"{basename}|+{commit['adds']}/-{commit['dels']}"))
+            entry = f"{basename}|+{commit['adds']}/-{commit['dels']}"
+            max_file_len = max(max_file_len, len(entry))
     
+    col_widths['desc'] = min(max_desc_len, 65)
     col_widths['file'] = min(max_file_len, 80)
     
-    # Build table
     PAD = 2
     C = {k: v + PAD for k, v in col_widths.items()}
     
-    # Build borders
-    def build_border(char: str, join_char: str) -> str:
+    # Build borders using printf (same as bash)
+    def build_border(join_char: str, start_char: str, end_char: str) -> str:
         parts = []
         for key in ['idx', 'rev', 'node', 'date', 'desc', 'file']:
-            parts.append(char * C[key])
-        return join_char.join(parts)
+            char = "─" * C[key]
+            parts.append(char)
+        return start_char + join_char.join(parts) + end_char
     
-    top = "┌" + build_border("─", "┬") + "┐"
-    mid = "├" + build_border("─", "┼") + "┤"
-    bot = "└" + build_border("─", "┴") + "┘"
+    top = build_border("┬", "┌", "┐")
+    mid = build_border("┼", "├", "┤")
+    bot = build_border("┴", "└", "┘")
     
-    fmt = "│{idx:<{c_idx}}│{rev:<{c_rev}}│{node:<{c_node}}│{date:<{c_date}}│{desc:<{c_desc}}│{file:<{c_file}}│"
-    
+    # Print table header
     print(top)
-    print(fmt.format(
-        idx=" #",
-        rev="Changeset",
-        node="Node",
-        date="Date",
-        desc="Description",
-        file="YANG Files",
-        **C
-    ))
+    print(f"│{' #':<{C['idx']}}│{'Changeset':<{C['rev']}}│{'Node':<{C['node']}}│{'Date':<{C['date']}}│{'Description':<{C['desc']}}│{'YANG Files':<{C['file']}}│")
     print(mid)
     
+    first_commit = True
     for idx, commit in enumerate(commits, 1):
         desc = commit['desc']
         if len(desc) > col_widths['desc']:
@@ -199,57 +193,61 @@ def print_changetable(commits: List[Dict]) -> None:
         first_file = os.path.basename(files[0]) if files else ""
         first_file_entry = f"{first_file}|+{commit['adds']}/-{commit['dels']}"
         
-        print(fmt.format(
-            idx=f" {idx}",
-            rev=f" {commit['rev']}",
-            node=f" {commit['node']}",
-            date=f" {commit['date']}",
-            desc=f" {desc}",
-            file=f" {first_file_entry}",
-            **C
-        ))
+        # Print separator before commit (except first)
+        if not first_commit:
+            print(mid)
+        first_commit = False
         
-        # Remaining files
-        for j in range(1, min(len(files), 3)):
+        # First row: commit info + first file entry
+        print(f"│ {idx:<{C['idx']-1}}│ {commit['rev']:<{C['rev']-1}}│ {commit['node']:<{C['node']-1}}│ {commit['date']:<{C['date']-1}}│ {desc:<{C['desc']-1}}│ {first_file_entry:<{C['file']-1}} │")
+        
+        # Remaining file entries (one per line)
+        for j in range(1, len(files)):
             basename = os.path.basename(files[j])
-            print(fmt.format(
-                idx="",
-                rev="",
-                node="",
-                date="",
-                desc="",
-                file=f" {basename}",
-                **C
-            ))
+            print(f"│{' ' * C['idx']}│{' ' * C['rev']}│{' ' * C['node']}│{' ' * C['date']}│{' ' * C['desc']}│ {basename:<{C['file']-1}} │")
         
         # More files indicator
         if len(files) > 3:
-            print(fmt.format(
-                idx="",
-                rev="",
-                node="",
-                date="",
-                desc="",
-                file=f" ... +{len(files) - 3} more files",
-                **C
-            ))
-        
-        if idx < len(commits):
-            print(mid)
+            more_msg = f"... +{len(files) - 3} more files"
+            print(f"│{' ' * C['idx']}│{' ' * C['rev']}│{' ' * C['node']}│{' ' * C['date']}│{' ' * C['desc']}│ {more_msg:<{C['file']-1}} │")
     
     print(bot)
 
 
+def get_changeset_from_index(commits: List[Dict], idx: int) -> Optional[str]:
+    """Get changeset revision from index."""
+    if 1 <= idx <= len(commits):
+        return commits[idx - 1]['rev']
+    return None
+
+
+def run_yang_diff(changesets: str) -> int:
+    """Run yang_diff.py for given changeset(s)."""
+    script_dir = os.path.dirname(os.path.abspath(__file__))
+    diff_script = os.path.join(script_dir, "yang_diff.py")
+    
+    if not os.path.exists(diff_script):
+        diff_script = os.path.join(script_dir, "yang_diff.sh")
+    
+    try:
+        result = subprocess.run(
+            [sys.executable, diff_script, changesets],
+            cwd=WORKSPACE
+        )
+        return result.returncode
+    except Exception as e:
+        print(f"Error running yang_diff: {e}")
+        return 1
+
+
 def main():
     """Main entry point."""
-    print()
-    print("=== Find Recent YANG Changes ===")
-    print()
-    
     user = get_current_user()
-    print(f"User: {user}")
-    print()
     
+    print()
+    print(f"=== Find Recent YANG Changes for User: {user} ===")
+    print()
+
     # Try user's commits first, then all if empty
     commits = find_yang_changes(limit=10, user=user)
     
@@ -260,16 +258,113 @@ def main():
         print("No commits with YANG files found")
         sys.exit(1)
     
-    print_changetable(commits)
-    
-    print()
-    print("Select option:")
-    print("  1, 2, 3       - Select single or multiple (comma-separated) changesets")
-    print("  4             - Input changeset(s) manually")
-    print("  <changeset>   - Direct input (e.g., 518388)")
-    print("  B             - Back to ChooseMode")
-    print("  Q             - Quit and exit")
-    print()
+    # Interactive loop
+    while True:
+        build_table(commits)
+        
+        print()
+        print("Select option:")
+        print("  1, 2, 3       - Select single or multiple (comma-separated) changesets")
+        print("  4             - Input changeset(s) manually")
+        print("  <changeset>   - Direct input (e.g., 518388)")
+        print("  B             - Back to ChooseMode")
+        print("  Q             - Quit and exit")
+        print()
+        print("Enter your choice: ", end="", flush=True)
+        
+        try:
+            choice = input().strip()
+        except EOFError:
+            choice = ""
+        
+        print()
+        
+        if choice.upper() == 'B':
+            print("Returning to ChooseMode...")
+            sys.exit(2)
+        
+        elif choice.upper() == 'Q':
+            print("Exiting.")
+            sys.exit(0)
+        
+        elif choice == '4':
+            # Manual input
+            print("Enter changeset number or node hash:")
+            print("> ", end="", flush=True)
+            try:
+                manual_input = input().strip()
+            except EOFError:
+                manual_input = ""
+            
+            if not manual_input:
+                print("No input provided. Returning to change list...")
+                continue
+            
+            exit_code = run_yang_diff(manual_input)
+            if exit_code == 2:
+                continue
+            elif exit_code in (0, 1):
+                sys.exit(exit_code)
+            else:
+                sys.exit(exit_code)
+        
+        elif ',' in choice:
+            # Multiple selection (e.g., 1,2 or 1,2,3)
+            selected_revs = []
+            for sel in choice.split(','):
+                sel = sel.strip()
+                if sel.isdigit():
+                    idx = int(sel)
+                    rev = get_changeset_from_index(commits, idx)
+                    if rev:
+                        selected_revs.append(rev)
+            
+            if selected_revs:
+                changeset_str = ','.join(selected_revs)
+                exit_code = run_yang_diff(changeset_str)
+                
+                if exit_code == 2:
+                    continue
+                elif exit_code in (0, 1):
+                    sys.exit(exit_code)
+                else:
+                    sys.exit(exit_code)
+            else:
+                print(f"Error: Invalid selection '{choice}'")
+                continue
+        
+        elif choice.isdigit():
+            # Single selection
+            idx = int(choice)
+            rev = get_changeset_from_index(commits, idx)
+            
+            if rev:
+                exit_code = run_yang_diff(rev)
+                
+                if exit_code == 2:
+                    continue
+                elif exit_code in (0, 1):
+                    sys.exit(exit_code)
+                else:
+                    sys.exit(exit_code)
+            else:
+                print(f"Error: Invalid selection '{choice}'")
+                continue
+        
+        elif re.match(r'^[0-9]+:[a-f0-9]+$', choice) or re.match(r'^[0-9]+$', choice):
+            # Direct changeset input
+            exit_code = run_yang_diff(choice)
+            
+            if exit_code == 2:
+                continue
+            elif exit_code in (0, 1):
+                sys.exit(exit_code)
+            else:
+                sys.exit(exit_code)
+        
+        else:
+            print(f"Error: Invalid selection '{choice}'")
+            continue
 
 
 if __name__ == "__main__":

@@ -48,24 +48,16 @@ When user says "I want to create XSLT" (or similar intent), **display the Choose
          │               │               │               │
          ▼               ▼               ▼               ▼
 +-------------------------------------------------------------------+
-|  Step 2: Input Collection (Mode-Specific)                          |
+|  Step 2: Input Collection (Mode-Specific)                        |
+|  ┌───────────────────────────────────────────────────────────┐    |
+|  │ Mode 1: 2.1.1→2.1.2→2.1.3→2.1.4 (Intent/Input/Output)     │    |
+|  │ Mode 2: 2.2.1→2.2.2→2.2.3→2.2.4 (Search/Select/Diff/File)│    |
+|  │ Mode 3: 2.3.1→2.3.2→2.3.3→2.3.4→2.3.5 (Changes/Rule/Map)│    |
+|  │ Mode 4: 2.4.1→2.4.2→2.4.3→2.4.4 (Receive/Identify/Read) │    |
+|  └───────────────────────────────────────────────────────────┘    |
 +-------------------------------------------------------------------+
          │               │               │               │
-    ┌────┴────┐    ┌─────┴─────┐   ┌────┴────┐   ┌────┴────┐
-    │ 2.1.x   │    │  2.2.x    │   │  2.3.x   │   │  2.4.x   │
-    │ Intent  │    │   YANG    │   │Validation│   │   File   │
-    │  Input  │    │   Input   │   │  Input   │   │   Input   │
-    └────┬────┘    └─────┬─────┘   └────┬────┘   └────┬────┘
-         │               │               │               │
-         │    ┌──────────┴──────────┐     │     ┌──────┴──────┐
-         │    │                     │     │     │              │
-         ▼    ▼                     ▼     ▼     ▼              ▼
-    ┌─────────────────────────────────────────────┐  ┌─────────────────┐
-    │  Step 2.3.4: Map to YANG (Mode 3 only)   │  │ Mode 4 Types:   │
-    └──────────────────┬──────────────────────────┘  │ - 2.4.1: C++    │
-                       │                             │ - 2.4.2: Dev YANG│
-                       ▼                             └─────────────────┘
-                       ▼
+         ▼               ▼               ▼               ▼
 +-------------------------------------------------------------------+
 |  Step 3: Read YANG Schema                                        │
 |  - Load IACM YANG files                                           |
@@ -135,8 +127,32 @@ Mode 1 (Intent-Based) - Step 2.1:
   │  Collect   │    │  Collect   │    │  Collect   │    │  Confirm  │
   │  Intent   │    │  Input XML │    │  Output XML│    │  Intent   │
   │  (Required)│    │  (Optional)│    │  (Optional)│    │           │
-  └───────────┘    └───────────┘    └───────────┘    └─────┬─────┘
-                                                            │
+  └───────────┘    └─────┬─────┘    └─────┬─────┘    └─────┬─────┘
+                         │               │               │
+                         │ Skip if       │ Skip if       │
+                         │ Enter (no XML)│ Enter (no XML)│
+                         │               │ or both       │
+                         │               │ provided      │
+                         └───────┬───────┘               │
+                                 │                         │
+                    ┌────────────┴────────────┐           │
+                    │   Step 2.1.2 Logic      │           │
+                    ├─────────────────────────┤           │
+                    │ • User enters XML       │           │
+                    │   → has_input = True    │           │
+                    │   → Go to 2.1.3         │           │
+                    │ • User presses Enter    │           │
+                    │   → has_input = False    │           │
+                    │   → Go to 2.1.4         │           │
+                    └─────────────────────────┘           │
+                                                         │
+                    ┌─────────────────────────────────────┴────────┐
+                    │   Step 2.1.3 Logic (only if has_input=True)   │
+                    ├─────────────────────────────────────────────────┤
+                    │ • User enters XML          → Go to 2.1.4     │
+                    │ • User presses Enter (N)  → Go to 2.1.4     │
+                    │ • User provides both in one batch → 2.1.4   │
+                    └─────────────────────────────────────────────────┘
 Mode 2 (YANG-Based) - Step 2.2:                            ▼
   ┌───────────┐    ┌───────────┐    ┌───────────┐    ┌───────────┐
   │  2.2.1    │───►│  2.2.2    │───►│  2.2.3    │───►│  2.2.4    │
@@ -262,13 +278,34 @@ Reference: [gui.md - Step 2.1 Intent Input](gui.md#step-21-intent-input)
 
 **Purpose:** Gather sample configuration before migration for better understanding.
 
+**Interface:** Call `show_collect_input_xml()` from [interface.py](../scripts/interface.py)
+
 **Input:** Sample XML configuration (optional, can be skipped)
+
+**Decision Logic:**
+|| User Action | Result | Next Step |
+||-------------|--------|-----------|
+|| User pastes/inputs XML | `has_input = True` | → Step 2.1.3 |
+|| User presses Enter (empty) | `has_input = False` | → Step 2.1.4 |
+|| User enters 'N' | `has_input = False` | → Step 2.1.4 |
 
 ### 2.1.3: Collect Output XML (Optional)
 
 **Purpose:** Gather expected configuration after migration for verification.
 
+**Condition:** Only shown if user provided input XML in Step 2.1.2.
+
+**Interface:** Call `show_collect_output_xml()` from [interface.py](../scripts/interface.py)
+
 **Input:** Expected XML configuration (optional, can be skipped)
+
+**Decision Logic:**
+|| User Action | Result | Next Step |
+||-------------|--------|-----------|
+|| User pastes/inputs XML | `has_output = True` | → Step 2.1.4 |
+|| User presses Enter (empty) | `has_output = False` | → Step 2.1.4 |
+
+**Note:** If user provides both input and output in Step 2.1.2 (using a special delimiter or format), skip this step entirely.
 
 ### 2.1.4: Confirm Intent
 
@@ -367,7 +404,43 @@ Reference: [gui.md - Step 2.3 Validation Input](gui.md#step-23-validation-input)
 
 **Action:** Run `scripts/find_validation_app_changes.py`
 
-**Output:** Display up to 3 recent validation app commits in ChangeList format
+**Output:** Display up to 3 recent validation app commits in table format with options
+
+**Table Format (Placeholder):**
+
+```
+┌─────┬────────────┬──────────────────┬─────────────────────────────────────────────────────────┬─────────────────────────────────┐
+│ #   │Changeset   │Date              │Description                                              │Validation App Files              │
+├─────┼────────────┼──────────────────┼─────────────────────────────────────────────────────────┼─────────────────────────────────┤
+│ 1   │ {rev}      │ {date}           │ {desc} ({user_marker})                                 │ {file1}                          │
+│     │            │                  │                                                         │ {file2}                          │
+│     │            │                  │                                                         │ {file3}                          │
+│     │            │                  │                                                         │ ... +{count-3} more files        │
+├─────┼────────────┼──────────────────┼─────────────────────────────────────────────────────────┼─────────────────────────────────┤
+│ 2   │ {rev}      │ {date}           │ {desc} ({author})                                      │ {file1}                          │
+├─────┼────────────┼──────────────────┼─────────────────────────────────────────────────────────┼─────────────────────────────────┤
+│ 3   │ {rev}      │ {date}           │ {desc} ({author})                                      │ {file1}                          │
+└─────┴────────────┴──────────────────┴─────────────────────────────────────────────────────────┴─────────────────────────────────┘
+```
+
+**Selection Logic:**
+- If user has commits → Show up to 3 of user's recent commits
+- If user has no commits → Show up to 3 of all users' recent commits
+
+**Display Source Message:**
+- With user commits: `(Showing 3 commits from your recent commits)`
+- Without user commits: `(Showing 3 commits from recent commits)`
+
+**User Selection Options:**
+| Option | Description |
+|--------|-------------|
+| `1`, `2`, `3` | Select single changeset from the list |
+| `1,2`, `1,2,3` | Select multiple changesets (comma-separated) |
+| `4` | Manually input changeset number (next step will prompt for input) |
+| Direct input | Enter changeset number directly (e.g., `535200`) |
+| `A` | Select ALL shown changesets |
+| `B` | Back to Choose Mode |
+| `Q` | Quit and return to main menu |
 
 **Supported Validation Apps:**
 | App | Description |
@@ -377,6 +450,8 @@ Reference: [gui.md - Step 2.3 Validation Input](gui.md#step-23-validation-input)
 | `clock_validator_app` | Clock validator application |
 | `switch_validator` | Switch validator (Configuration) |
 | `xpon_validator` | XPON validator (Configuration) |
+
+**Next Step:** Proceed to [Step 2.3.2: Select Changeset](#step-232-select-changeset) |
 
 ### 2.3.2: Select Changeset
 
@@ -396,60 +471,112 @@ Reference: [gui.md - Step 2.3 Validation Input](gui.md#step-23-validation-input)
 
 **Purpose:** Display code diff for the selected changeset.
 
+**IMPORTANT:** 必须使用 `scripts/validation_app_diff.py` 脚本获取代码 diff，禁止直接使用 `hg diff` 等命令。
+
 **Action:** Run `scripts/validation_app_diff.py` for selected changeset
 
-**Output:** C++ code diff showing changes
+```
+cd /home/zhenac/fiber_code/sw
+timeout 60 python .cursor/skills/migration-xslt-generator/scripts/validation_app_diff.py <changeset> 2>&1
+```
 
-**Input Format (Single Changeset):**
-```
-SELECTED: <filepath>
-CHANGESET: <revision>
-NODE: <node_hash>
-TYPE: <cpp_rule|json_config>
-```
+**File Filtering Logic:**
+- 只处理 **C++ 规则文件**（`.cpp` 文件）
+- JSON 配置文件（如 `TranslatorStrategyCategory.json`、`ValidationRuleCategory.json` 等）**不是逻辑代码**，无需关注
+- 核心关注新增或修改的 C++ 验证规则实现文件
+
+**Output:** C++ 代码 diff 显示变更内容，包含：
+- Changeset 信息（编号、Node、日期、作者、描述）
+- Modified Files 列表
+- 每个文件的 diff 内容（+行/-行）
+- Summary 统计（总文件数、C++文件数、JSON文件数、加行数、减行数）
 
 **Input Sources:**
-| Source Type | File Pattern | Example |
-|------------|--------------|---------|
-| C++ Rule Files | `*.cpp` | `VsiMaxMacCountCheckRule.cpp` |
-| JSON Config | `*.json` | `TranslatorStrategyCategory.json` |
+| Source Type | File Pattern | Description |
+|------------|--------------|-------------|
+| C++ Rule Files | `*.cpp` | 核心逻辑代码，如 `VsiMaxMacCountCheckRule.cpp` |
+| C++ Header Files | `*.hpp` | 规则头文件，如 `VsiMaxMacCountCheckRule.hpp` |
+| JSON Config | `*.json` | **不是逻辑代码**，跳过 |
 
-### 2.3.4: Map to YANG
+**Next Step:** Proceed to [Step 2.3.4: Understand the Rule](#step-234-understand-the-rule)
 
-**Purpose:** Map validation rules to YANG Domain.
+### 2.3.4: Understand the Rule
 
-**Action:** Analyze code diff → TranslatorStrategyCategory.json → YANG Domain
+**Purpose:** 理解 C++ 规则的完整逻辑（不涉及 YANG Schema 关联）。
 
-**Reference:** [gui.md - Code Diff Mapping](gui.md#step-2a-code-diff-mapping)
+**理解规则的关键要素：**
 
-### Translator Strategy → YANG Domain Mapping
+1. **规则目的**：规则是做什么验证的
+2. **检查条件**：触发规则的条件是什么
+3. **检查逻辑**：具体检查哪些字段/值
+4. **错误阈值**：哪些值会导致验证失败
+5. **影响的配置数据**：规则检查的是哪些 YANG 节点的数据
 
-Reference [Strategy.md](Strategy.md) for complete mapping rules.
+**示例：`MixModeWeightCheckRule` 规则分析**
 
-| Translator Strategy | YANG Domain | Example YANG Paths |
-|-------------------|-------------|-------------------|
-| ForwarderStrategy | l2forwarding | /bbf-l2-fwd:forwarding/... |
-| ForwardingDatabaseStrategy | l2forwarding | /bbf-l2-fwd:forwarding/forwarding-database |
-| VlanSubInterfaceStrategy | l2forwarding | /bbf-l2-fwd:forwarding/vlan-sub-interfaces |
-| QoSClassifierStrategy | qos | /bbf-qos-cls:classifiers/... |
-| QoSPolicyStrategy | qos | /bbf-qos-pol:policies/... |
-| QoSPoliceStrategy | qos | /bbf-qos-tm:tm-profiles/... |
-| PonStrategy | pon | /bbf-pon-types:onus/... |
-| ClockStrategy | clock | (domain-specific) |
+```
+┌─────────────────────────────────────────────────────────────────────────┐
+│ 规则名称：MixModeWeightCheckRule                                         │
+├─────────────────────────────────────────────────────────────────────────┤
+│ 规则目的：在 Mixed PP 模式下检查 queue weight 不能超过 215                  │
+│                                                                         │
+│ 检查条件：                                                               │
+│   - 板卡处于 Mix Mode（存在 PP 模式的 channel-partition）                │
+│                                                                         │
+│ 检查范围：                                                               │
+│   1. TmRoot Queues（channel-partition 下的 queues）                     │
+│   2. Scheduler Node Weight（scheduler-node 节点）                        │
+│   3. Scheduler Node Queues（scheduler-node 下的子队列）                  │
+│                                                                         │
+│ 错误阈值：                                                               │
+│   - weight > 215 → 验证失败                                             │
+│   - 错误消息："In mixed pp mode, weight value must be no more than 215." │
+│                                                                         │
+│ 数据来源：                                                               │
+│   - QueueInfo::eirExtendedWeight（inline 类型队列的 weight）              │
+│   - SchedulerNodeWeight（scheduler-node 的 weight）                      │
+└─────────────────────────────────────────────────────────────────────────┘
+```
 
-### 2.3.5: Select File
+**理解输出：**
 
-**Purpose:** User selects file(s) for XSLT generation.
+| 项目 | 内容 |
+|------|------|
+| 规则名称 | MixModeWeightCheckRule |
+| 验证目标 | queue weight 值 |
+| 阈值限制 | weight ≤ 215 |
+| 触发条件 | board 处于 Mix/PP Mode |
+| 检查路径 | channel-partition → queues → weight |
+
+**Step 2.3.4 无需确认：** 理解完 Rule 后，直接进入 Step 2.3.5，不需要额外确认步骤。
+
+**Next Step:** Proceed to [Step 2.3.5: Select Rule Files](#step-235-select-rule-files)
+
+### 2.3.5: Select Rule Files
+
+**Purpose:** 用户选择要生成 XSLT 的规则文件（C++ 规则文件）。
 
 **User Selection Options:**
 | Option | Description |
 |--------|-------------|
-| `1`, `2`, ... | Select specific file |
-| `A` | Select ALL files |
+| `1` | 选择单个规则文件 |
+| `1,2` | 选择多个规则文件（逗号分隔） |
+| `A` | 选择所有 C++ 规则文件 |
 | `B` | Back to changeset list |
 | `Q` | Quit |
 
-**Next Step:** Proceed to [Step 3: Read Schema](#step-3-read-schema)
+**Output Format:**
+```
+┌─────┬─────────────────────────────────────────────────────────────────────┬────────────────────┐
+│ #   │ Rule File                                                           │ Changes            │
+├─────┼─────────────────────────────────────────────────────────────────────┼────────────────────┤
+│ 1   │ MixModeWeightCheckRule.cpp (NEW)                                    │ +104 lines         │
+│ 2   │ MixModeWeightCheckRule.hpp (NEW)                                   │ +26 lines          │
+│ 3   │ XponChannelPartitionStrategy.cpp                                   │ +118 / -3 lines    │
+└─────┴─────────────────────────────────────────────────────────────────────┴────────────────────┘
+```
+
+**Next Step:** Proceed to [Step 3: Read YANG Schema](#step-3-read-schema)
 
 ---
 
@@ -463,8 +590,7 @@ Reference: [gui.md - Step 2.4 File Input](gui.md#step-24-file-input)
 |---------|------|-------------|
 | 2.4.1 | Receive File(s) | User provides file path(s) or pastes file content |
 | 2.4.2 | Identify Type | Analyze file to determine type (C++ Rule or Deviation YANG) |
-| 2.4.3 | Read Related YANG | Load related YANG schema files |
-| 2.4.4 | Confirm Files | Display identified files and wait for confirmation |
+| 2.4.3 | Confirm Files | Display identified files and wait for confirmation |
 
 ### 2.4.1: Receive File(s)
 
@@ -494,66 +620,79 @@ Reference: [gui.md - Step 2.4 File Input](gui.md#step-24-file-input)
 
 **When:** User provides a C++ class file representing a new validation rule.
 
-**Analysis:**
-1. Identify the rule class name (e.g., `VsiMaxMacCountCheckRule`)
-2. Extract validation logic from the class
-3. Determine the entity being validated (e.g., VSI, MAC count)
-4. Map to YANG Domain via `TranslatorStrategyCategory.json`
+**分析步骤：**
+
+1. **识别规则类**
+   - 找到继承自 `PrepareEndValidationRule` 的类
+   - 例如：`MixModeWeightCheckRule`
+
+2. **理解验证逻辑**
+   - 分析 `dataExecuteValidate()` 方法
+   - 提取检查的字段和阈值
+   - 例如：weight > 215 → 验证失败
 
 **Output to Step 3:**
 - C++ file content (full file)
 - Identified validation rule class
-- Target YANG Domain
+- Validation logic summary
 
 #### 2.4.2.2: Deviation YANG (Full Logic)
 
 **When:** User provides a deviation YANG file.
 
-**Analysis:**
-1. Parse the full deviation YANG file
-2. Extract all deviation statements
-3. Identify target paths and their modifications
-4. Determine affected YANG modules
+**分析步骤：**
+
+1. **识别 Deviation YANG**
+   - 文件名以 `-dev.yang` 结尾
+   - 包含 `deviation` 语句
+
+2. **解析 Deviation 内容**
+   - 提取所有 deviation target 路径
+   - 识别修改类型 (add/delete/replace)
+   - 例如：
+     - `deviate add must constraint`
+     - `deviate replace max-elements`
 
 **Output to Step 3:**
 - Full deviation YANG file content
-- All deviation targets and changes
-- Affected YANG modules
+- All deviation targets and changes summary
 
-### 2.4.3: Read Related YANG
-
-**Purpose:** Load related YANG schema files based on identified type.
-
-**For C++ Rule:**
-1. Search for YANG files matching the identified domain
-2. Load IACM YANG files referenced by the rule
-3. Load deviation YANG files for the domain
-
-**For Deviation YANG:**
-1. Identify target IACM YANG modules
-2. Load the base IACM YANG files
-3. Load any related deviation files
-
-### 2.4.4: Confirm Files
+### 2.4.3: Confirm Files
 
 **Purpose:** Display identified files and wait for user confirmation.
 
-**Output Format:**
+**Output Format (C++ Rule):**
 ```
 ============================================================
   Identified Files
 ============================================================
 
-Type: C++ Validation Rule (NEW)
+Type: C++ Validation Rule
 
 File: vobs/dsl/validation/rules/VsiMaxMacCountCheckRule.cpp
 Rule Class: VsiMaxMacCountCheckRule
 Validation Logic: MAC count validation for VSI
-YANG Domain: l2forwarding (mapped via TranslatorStrategyCategory.json)
 
-Related YANG Files:
-  [1] bbf-l2-forwarding.yang
-  [2] nokia-bbf-l2-forwarding-l2forwarding-dev.yang
+YANG Schema Mapping: Will be performed in Step 3
+
+============================================================
+```
+
+**Output Format (Deviation YANG):**
+```
+============================================================
+  Identified Files
+============================================================
+
+Type: Deviation YANG
+
+File: vobs/dsl/yang/deviations/qos/nokia-sdan-qos-enhanced-scheduling-extension-qos-fiber-xpon-hwv5-dev.yang
+
+Deviation Summary:
+  - deviate add: must constraint on prio-to-weight-profile/weight
+  - deviate replace: max-elements 512 → 507
+
+YANG Schema Mapping: Will be performed in Step 3
 
 ============================================================
 ```
@@ -561,7 +700,7 @@ Related YANG Files:
 **User Selection Options:**
 | Option | Description |
 |--------|-------------|
-| `Y` | Accept and continue |
+| `Y` | Accept and continue to Step 3 |
 | `E` | Edit/Add more files |
 | `B` | Back to file input |
 | `Q` | Quit |
@@ -574,25 +713,231 @@ Related YANG Files:
 
 Reference: [gui.md - Schema Reading](gui.md#step-3-read-schema)
 
-**Purpose:** Read YANG schema files based on the input from Step 2.
+**Purpose:** 根据不同 Mode 的输入类型，查找并读取对应的 YANG Schema。
 
-**Input Processing by Mode:**
+**重要说明：**
 
-| Mode | Step 2 Output | Schema Loading Strategy |
-|------|---------------|------------------------|
-| Mode 1 | Intent description | Search YANG files matching intent path |
-| Mode 2 | YANG changeset diff | Load affected YANG files from diff |
-| Mode 3 | C++ code diff | Load YANG files mapped from TranslatorStrategyCategory |
-| Mode 4 | Whole file (C++/YANG) | Load related YANG files from file content |
+1. **Migration 需要的 Schema 位置：**
+   - Migration 需要的 YANG Schema 都在 `IACM` 目录
+   - 需要的是 **正常数据 YANG**（IACM YANG），而不是 **deviation YANG**
 
-**Action:** Load YANG files from the following locations:
+2. **Step 3 根据输入类型采用不同策略：**
 
-| Type | Location |
-|------|----------|
-| IACM YANG Files | `vobs/dsl/yang/IACM/` |
-| Deviation YANG Files | `vobs/dsl/yang/deviations/` |
+---
 
-**Output:** Schema context with module info, deviation targets, and related containers
+### Mode 1: Intent-Based
+
+**输入类型：** 自然语言描述
+
+**查找策略：**
+1. 分析 Intent 描述中的关键词
+2. 搜索可能的 YANG 路径（如 `bbf-qos-tm`、`interface`、`channel-partition` 等）
+3. 在 IACM 目录中查找匹配的 YANG 文件
+
+**示例：**
+- Intent: "删除 prio-to-weight-profile 中的 weight 字段"
+- 搜索: `bbf-qos-traffic-mngt.yang`、`nokia-sdan-qos-enhanced-scheduling-extension.yang`
+
+---
+
+### Mode 2: YANG-Based (Deviation YANG)
+
+**输入类型：** Deviation YANG changeset diff
+
+**查找策略：**
+1. 从 Deviation YANG 文件名解析目标模块
+   - 例如：`nokia-sdan-qos-enhanced-scheduling-extension-qos-fiber-xpon-hwv5-dev.yang`
+   - 目标模块: `nokia-sdan-qos-enhanced-scheduling-extension`
+2. 解析 deviation 语句中的 target 路径
+   - 例如：`deviation "/bbf-qos-tm:tm-profiles/nokia-qos-sched-ext:prio-to-weight-profile/..."`
+   - 目标路径指向: `bbf-qos-tm` 模块和 `nokia-qos-sched-ext` 模块
+3. 在 IACM 目录中查找被 deviation 的 YANG 文件
+
+**示例：**
+
+```
+┌─────────────────────────────────────────────────────────────────────────┐
+│ Mode 2: Deviation YANG 分析                                             │
+├─────────────────────────────────────────────────────────────────────────┤
+│                                                                         │
+│ Deviation YANG: nokia-sdan-qos-enhanced-scheduling-extension-qos-fiber- │
+│                xpon-hwv5-dev.yang                                       │
+│                                                                         │
+│ 1. 解析目标模块：                                                       │
+│    - nokia-sdan-qos-enhanced-scheduling-extension (导入模块)           │
+│    - bbf-qos-tm (被 deviation 的模块)                                  │
+│                                                                         │
+│ 2. 解析 deviation target 路径：                                         │
+│    - /bbf-qos-tm:tm-profiles/nokia-qos-sched-ext:prio-to-weight-profile │
+│      /nokia-qos-sched-ext:default-weight                               │
+│                                                                         │
+│ 3. 映射到 IACM YANG：                                                   │
+│    - bbf-qos-traffic-mngt.yang (IACM/BBF/QOS/)                        │
+│    - nokia-sdan-qos-enhanced-scheduling-extension.yang (IACM/NOKIA/QOS/) │
+│                                                                         │
+└─────────────────────────────────────────────────────────────────────────┘
+```
+
+---
+
+### Mode 3: Validation Application Change-Based (C++ Rule)
+
+**输入类型：** C++ 规则代码 diff
+
+**查找策略：**
+1. 分析 `switch_validator_subscription.yang` 找到规则注册的 YANG 节点路径
+2. 分析 `DmspDataDef.hpp` 找到规则中使用的 typedef 类型映射
+3. 根据类型映射找到对应的 IACM YANG 文件
+
+**三种 Validator App 的关联方式：**
+
+| Validator App | 关联方式 | 关联文件路径 |
+|---------------|----------|--------------|
+| switch_validator | DmspDataDef.hpp + subscription.yang | `vobs/dsl/sw/y/src/switch_validator/logic/` |
+| xpon_validator | 类似结构 | `vobs/dsl/sw/y/src/xpon_validator/logic/` |
+| clock_validator | 类似结构 | `vobs/dsl/sw/y/src/clock_validator/logic/` |
+
+**关联文件查找路径：**
+
+| 关联文件 | 路径 | 用途 |
+|----------|------|------|
+| DmspDataDef.hpp | `{validator}/logic/include/` | YANG 类型映射定义 |
+| `*_subscription.yang` | `{validator}/logic/` | 规则订阅 YANG 节点 |
+| IACM YANG | `vobs/dsl/yang/IACM/` | 正常数据 YANG Schema |
+
+**Mode 3 YANG 关联流程：**
+
+```
+┌─────────────────────────────────────────────────────────────────────────┐
+│ Step 3: Read YANG Schema (Mode 3 - C++ Rule)                            │
+├─────────────────────────────────────────────────────────────────────────┤
+│                                                                         │
+│   C++ Rule File ──────────────────────────────────────────────────────  │
+│   │                                                                     │
+│   │  1. 分析 *_subscription.yang                                      │
+│   │     → 找到规则注册的 YANG 节点路径                                 │
+│   │     → 例如: MixModeWeightCheckRule 在 scheduler-node 节点注册      │
+│   │                                                                     │
+│   │  2. 分析 DmspDataDef.hpp                                         │
+│   │     → 找到规则中使用的 typedef 类型映射                            │
+│   │     → 例如: TmRootQueueList → bbfQosTm::tmRoot::queues          │
+│   │                                                                     │
+│   │  3. 映射到 IACM YANG                                             │
+│   │     → 根据类型定义找到对应的 IACM YANG 文件                       │
+│   │     → 例如: bbf-qos-traffic-mngt.yang                            │
+│   │                                                                     │
+│   │  4. 提取关键字段                                                  │
+│   │     → 确定规则检查的 YANG 节点和字段                              │
+│   │     → 例如: weight <= 215                                        │
+│   │                                                                     │
+│   └────────────────────────────────────────────────────────────────────  │
+│   │                                                                     │
+│   ▼                                                                     │
+│   IACM YANG Schema Files                                                │
+│   - bbf-qos-traffic-mngt.yang                                         │
+│   - nokia-sdan-qos-enhanced-scheduling-extension.yang                 │
+│                                                                         │
+└─────────────────────────────────────────────────────────────────────────┘
+```
+
+**Mode 3 示例：`MixModeWeightCheckRule`**
+
+```
+┌─────────────────────────────────────────────────────────────────────────┐
+│ 1. switch_validator_subscription.yang 中的规则订阅                       │
+├─────────────────────────────────────────────────────────────────────────┤
+│ MixModeWeightCheckRule 出现在以下订阅中:                                 │
+│   - /if:interfaces/if:interface (channel-partition-type)               │
+│   - /if:interfaces/if:interface/bbf-qos-tm:tm-root/.../queues         │
+│   - /if:interfaces/if:interface/bbf-qos-tm:tm-root/.../scheduler-node │
+│   - /if:interfaces/if:interface/bbf-qos-tm:tm-root/.../child-scheduler-nodes │
+└─────────────────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────────────────┐
+│ 2. DmspDataDef.hpp 中的 YANG 类型映射                                   │
+├─────────────────────────────────────────────────────────────────────────┤
+│ typedef Yang::ietfInterfaces::interfaces::interface::bbfQosTm::tmRoot:: │
+│           childrenType::queues::lm_queue TmRootQueueList;               │
+│   → 指向: /if:interfaces/if:interface/bbf-qos-tm:tm-root/.../queues   │
+│   → IACM YANG: bbf-qos-traffic-mngt.yang                              │
+└─────────────────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────────────────┐
+│ 3. 关联的 IACM YANG 文件                                                │
+├─────────────────────────────────────────────────────────────────────────┤
+│ [1] bbf-qos-traffic-mngt.yang                                           │
+│     路径: IACM/BBF/QOS/bbf-qos-traffic-mngt.yang                       │
+│     相关节点:                                                            │
+│       grouping scheduling-gen-attr {                                    │
+│         leaf weight { type scheduling-weight; }  ← MAX_MIX_MODE_WEIGHT=215 │
+│       }                                                                 │
+│                                                                          │
+│ [2] nokia-sdan-qos-enhanced-scheduling-extension.yang                   │
+│     路径: IACM/NOKIA/QOS/nokia-sdan-qos-enhanced-scheduling-extension.yang │
+│     相关节点:                                                            │
+│       list prio-to-weight-profile {                                     │
+│         leaf default-weight { ... }  ← 范围: 1-215                     │
+│         list mapping-entry {                                           │
+│           leaf weight { ... }  ← 范围: 1-215                           │
+│         }                                                               │
+│       }                                                                 │
+└─────────────────────────────────────────────────────────────────────────┘
+```
+
+---
+
+### Mode 4: File-Based
+
+**输入类型：** 用户提供的完整文件（C++ Rule 或 Deviation YANG）
+
+**查找策略：** 根据文件类型选择 Mode 2 或 Mode 3 的策略
+
+| 文件类型 | 策略 | 说明 |
+|----------|------|------|
+| C++ Rule (`.cpp`/`.hpp`) | Mode 3 策略 | 通过 subscription.yang + DmspDataDef.hpp 查找 IACM YANG |
+| Deviation YANG (`-dev.yang`) | Mode 2 策略 | 解析 deviation target 路径查找 IACM YANG |
+
+**Mode 4.2.1 C++ 规则分析流程（与 Mode 3 相同）：**
+
+1. **分析 `*_subscription.yang`**
+   - 找到规则注册的 YANG 节点路径
+
+2. **分析 `DmspDataDef.hpp`**
+   - 找到规则中使用的 typedef 类型映射
+
+3. **映射到 IACM YANG**
+   - 根据类型定义找到对应的 IACM YANG 文件
+
+4. **提取关键字段**
+   - 确定规则检查的 YANG 节点和字段
+
+**Mode 4.2.2 Deviation YANG 分析流程（与 Mode 2 相同）：**
+
+1. **解析目标模块**
+   - 从文件名解析被 deviation 的模块
+
+2. **解析 deviation target 路径**
+   - 找到所有 deviation 语句的目标路径
+
+3. **映射到 IACM YANG**
+   - 根据 target 路径找到对应的 IACM YANG 文件
+
+---
+
+### Step 3 Output Summary
+
+| Mode | 输入类型 | 找到的 Schema |
+|------|----------|---------------|
+| Mode 1 | Intent | 根据关键词搜索的 IACM YANG |
+| Mode 2 | Deviation YANG diff | 被 deviation 的 IACM YANG 文件 |
+| Mode 3 | C++ Rule diff | 通过 subscription + DmspDataDef 映射的 IACM YANG |
+| Mode 4 (C++) | C++ Rule 文件 | 通过 subscription + DmspDataDef 映射的 IACM YANG |
+| Mode 4 (YANG) | Deviation YANG 文件 | 被 deviation 的 IACM YANG 文件 |
+
+**Output:**
+- Schema context with module info
+- Deviation targets and related containers
+- 关联的 IACM YANG 文件列表
 
 **Next Step:** Proceed to [Step 4: Analyze Changes](#step-4-analyze-changes)
 
@@ -672,24 +1017,225 @@ Reference: [gui.md - Feedback Loop Interface](gui.md#step-7-feedback-loop)
 
 **Purpose:** Allow user to review and modify the generated XSLT.
 
-**Process:**
-1. Display the generated XSLT
-2. Prompt for user feedback
-3. Parse feedback and apply modifications
-4. Repeat until satisfied or user saves
+### Substeps
 
-### Common Feedback Actions
+| Substep | Name | Description |
+|---------|------|-------------|
+| 7.1 | Display and Prompt | Display generated XSLT, prompt for feedback |
+| 7.2 | Apply Modifications | Parse feedback and apply modifications |
 
-| User Input | Action |
-|------------|--------|
+### Substep Flow
+
+```
+┌───────────┐    ┌───────────┐    ┌───────────┐
+│  7.1      │───►│  User     │───►│  7.2      │
+│  Display  │    │  Feedback │    │  Apply    │
+│  XSLT     │    │           │    │  Mods     │
+└─────┬─────┘    └───────────┘    └─────┬─────┘
+      │                                  │
+      │         ┌───────────┐            │
+      │         │  7.1      │◄───────────┘
+      │         │  Again    │    (Loop until satisfied)
+      │         └───────────┘
+      │
+      ▼ (User满意)
+┌───────────┐
+│  Step 8   │
+│  Save     │
+└───────────┘
+```
+
+### 7.1: Display XSLT and Prompt for Feedback
+
+**Purpose:** Display generated XSLT and collect user feedback.
+
+**Action:** Display the generated XSLT content to the user.
+
+**Prompt Options:**
+```
+============================================================
+  Step 7.1: Review Generated XSLT
+============================================================
+
+XSLT Content:
+[显示生成的XSLT代码]
+
+============================================================
+  Feedback Options
+============================================================
+
+  [Enter]     - Accept XSLT, proceed to save
+  [E]         - Edit/Modify XSLT (will prompt for modification details)
+  [C]         - Comment & Back to Step 4 (Submit feedback, return to Analyze Changes)
+  [Q]         - Quit and discard
+
+Enter your choice:
+```
+
+**User Decision Logic:**
+| User Action | Next Step |
+|-------------|-----------|
+| User presses Enter | → Step 8 (Save) |
+| User enters 'E' | → Step 7.2 (Collect modification details) |
+| User enters 'C' | → Submit comment → Back to Step 4 (Analyze Changes) |
+| User enters 'Q' | → Quit |
+| User enters modification details directly | → Step 7.2 (Parse feedback) |
+
+### Feedback Loop with Comment (返回 Step 4)
+
+当用户对生成的 XSLT 不满意时，可以选择 `[C]` 提交 comment 并返回 Step 4 重新分析：
+
+```
+User不满意XSLT
+     │
+     ▼
+┌─────────────────────────────────────────────────────────────────────┐
+│  Step 7.1: User enters 'C' (Comment & Back to Step 4)              │
+└─────────────────────────────────────────────────────────────────────┘
+     │
+     ▼
+┌─────────────────────────────────────────────────────────────────────┐
+│  Step 7.1.1: Submit Comment                                         │
+│  - User describes the issue or desired change                       │
+│  - Comment will be attached to the issue/changeset                  │
+└─────────────────────────────────────────────────────────────────────┘
+     │
+     ▼
+┌─────────────────────────────────────────────────────────────────────┐
+│  Prompt:                                                              │
+│  ┌─────────────────────────────────────────────────────────────────┐ │
+│  │ Please describe your feedback:                                   │ │
+│  │                                                                 │ │
+│  │ Example:                                                        │ │
+│  │   - "The namespace should be bbf-qos-tm instead of xxx"         │ │
+│  │   - "Need to handle the case when admin-status is down"         │ │
+│  │   - "This template should also match /interface/channel"        │ │
+│  │                                                                 │ │
+│  │ Enter your comment: [等待用户输入]                                │ │
+│  └─────────────────────────────────────────────────────────────────┘ │
+└─────────────────────────────────────────────────────────────────────┘
+     │
+     ▼
+┌─────────────────────────────────────────────────────────────────────┐
+│  Step 7.1.2: Attach Comment to Issue (Optional)                     │
+│  - Offer to attach comment to JIRA issue if issue number known      │
+│  - Or save comment locally for reference                           │
+└─────────────────────────────────────────────────────────────────────┘
+     │
+     ▼
+┌─────────────────────────────────────────────────────────────────────┐
+│  Return to Step 4: Analyze Changes                                   │
+│  - Re-analyze the input with user feedback                          │
+│  - Consider the comment in next XSLT generation                     │
+│  - May generate a different/better XSLT based on feedback          │
+└─────────────────────────────────────────────────────────────────────┘
+     │
+     ▼
+     Step 4 → Step 5 → Step 6 → Step 7
+     (重新生成 XSLT，用户可以继续反馈)
+```
+
+**Comment Workflow Summary:**
+
+| Option | Action | Next Step |
+|--------|--------|-----------|
+| `[C]` | Submit comment, return to Step 4 | → Step 4 (Analyze Changes) with user feedback |
+| `[E]` | Direct edit without comment | → Step 7.2 (Modify XSLT) |
+| `[Enter]` | Accept current XSLT | → Step 8 (Save) |
+
+**重复反馈流程示例：**
+
+```
+Step 7.1: 用户审查 XSLT → 不满意
+     │
+     ├── [C] 提交 comment → 返回 Step 4
+     │         │
+     │         ▼
+     │    Step 4 重新分析 + 用户 feedback
+     │         │
+     │         ▼
+     │    Step 6 生成新 XSLT
+     │         │
+     │         ▼
+     │    Step 7.1 再次审查 (循环)
+     │         │
+     │         └── [Enter] 满意 → Step 8 保存
+     │
+     └── [E] 直接编辑 → Step 7.2 修改
+
+**Modification Collection Prompt (if 'E' selected):**
+```
+============================================================
+  Step 7.2: Modify XSLT
+============================================================
+
+Current XSLT:
+[显示当前XSLT]
+
+Please describe your modification:
+  - e.g., "change namespace to xxx"
+  - e.g., "add condition for node /path/to/node"
+  - e.g., "set default value to 10000"
+  - e.g., "remove this template"
+
+Enter modification: [等待用户输入]
+```
+
+### 7.2: Parse Feedback and Apply Modifications
+
+**Purpose:** Parse user's modification request and apply changes to XSLT.
+
+**Input Processing:**
+1. Parse user's modification description
+2. Identify modification type
+3. Apply changes to XSLT content
+4. Return to Step 7.1 for re-review
+
+**Common Modification Types:**
+
+| Modification Type | Example Input | Action |
+|------------------|---------------|--------|
+| Namespace change | "change namespace to xxx" | Modify xmlns declaration |
+| Path modification | "change path to /path" | Update match path |
+| Add condition | "add condition when x" | Add xsl:if or predicate |
+| Remove template | "remove template" | Delete specified template |
+| Change value | "set value to 10000" | Update value in template |
+| Add default | "add default 9600" | Add default value logic |
+
+**Modification Result:**
+```
+============================================================
+  Modification Applied
+============================================================
+
+Change: [描述修改内容]
+Status: Success
+
+Modified XSLT:
+[显示修改后的XSLT]
+
+Press Enter to continue to review...
+```
+
+**Next Step:** Return to [Step 7.1](#step-71-display-xslt-and-prompt-for-feedback) for re-review
+
+---
+
+### Common Feedback Actions Reference
+
+| User Input Pattern | Action |
+|---------------------|--------|
 | "add namespace xxx" | Add xmlns declaration to stylesheet |
 | "change path to yyy" | Modify match path in template |
 | "add condition" | Add predicate to match expression |
 | "remove this template" | Delete the specified template |
 | "change target value" | Modify value in template |
+| "set default to xxx" | Update default value logic |
 | "S" or "save" | Proceed to save prompt |
 
-**Next Step:** Proceed to [Step 8: Save XSLT to File](#step-8-save-xslt-to-file)
+---
+
+**Next Step:** Proceed to [Step 8: Save XSLT to File](#step-8-save-xslt-to-file) when user is satisfied
 
 ---
 
@@ -740,8 +1286,17 @@ After saving the XSLT file, prompt for board integration.
 ## Return Options
 
 After displaying result (XSLT or reason):
-- `[B]` - Back to previous view
-- `[Q]` - Quit and return to main menu
+
+| Option | Action |
+|--------|--------|
+| `[B]` | Back to previous view |
+| `[Q]` | Quit and return to main menu |
+| `[S]` | **Start new XSLT generation** - Returns to Step 1 (Choose Mode UI) to begin a new workflow |
+
+**"Start new XSLT generation" [S]:**
+- Clears all current workflow state
+- Displays the [Choose Mode Interface](gui.md#step-1-choose-mode) from Step 1
+- User selects a new mode to begin fresh workflow
 
 ---
 

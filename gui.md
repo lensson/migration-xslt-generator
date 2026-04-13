@@ -137,61 +137,132 @@ The interface displays:
   Enter your intent description (or 'B' for Back, 'Q' to quit): _
 ```
 
-### 2.1.2: Confirm Intent
-
-Reference: [interface.py - show_confirm_intent()](../scripts/interface.py)
-
 ### 2.1.2: Collect Input XML (Optional)
 
+**Called after:** Step 2.1.1 (Collect Intent)
+
+**Interface:** Call `show_collect_input_xml()` from [interface.py](../scripts/interface.py)
+
+For programmatic use:
+
+```python
+from interface import show_collect_input_xml
+show_collect_input_xml()
 ```
-============================================================
-  XSLT Migration - Input XML (Optional)
-============================================================
 
-Step 2: Provide sample input XML (Optional)
--------------------------------------------
-If you have a sample configuration before migration, paste it here.
+The interface displays:
 
-This helps me understand the exact structure and generate more accurate XSLT.
-
-To skip, press Enter without entering content.
 ```
+================================================================================
+                    Mode 1: Intent-Based Generation
+================================================================================
+
+  Step 2.1.2: Provide Input XML (Optional)
+
+  If you have an example configuration BEFORE migration, paste it here.
+
+  This helps verify the transformation is correct.
+
+  Guidelines:
+  - Paste complete XML configuration snippet
+  - Include the relevant container/field structure
+  - Ensure the XML is valid
+
+================================================================================
+
+  Enter your input XML (or press Enter to skip, 'B' for Back, 'Q' to quit): _
+```
+
+**Decision Logic:**
+| User Input | Result | Next Step |
+|------------|--------|-----------|
+| XML content provided | `has_input = True` | → 2.1.3: Collect Output XML |
+| Empty (Enter pressed) | `has_input = False` | → 2.1.4: Confirm Intent |
+| 'N' or 'n' | `has_input = False` | → 2.1.4: Confirm Intent |
 
 ### 2.1.3: Collect Output XML (Optional)
 
-```
-============================================================
-  XSLT Migration - Output XML (Optional)
-============================================================
+**Condition:** Only shown if user provided input XML in Step 2.1.2.
 
-Step 3: Provide expected output XML (Optional)
-----------------------------------------------
-If you know what the configuration should look like after migration,
-paste it here.
+**Interface:** Call `show_collect_output_xml()` from [interface.py](../scripts/interface.py)
+
+For programmatic use:
+
+```python
+from interface import show_collect_output_xml
+show_collect_output_xml()
 ```
+
+The interface displays:
+
+```
+================================================================================
+                    Mode 1: Intent-Based Generation
+================================================================================
+
+  Step 2.1.3: Provide Expected Output XML (Optional)
+
+  If you know what the configuration should look like AFTER migration,
+  paste it here.
+
+  This helps verify the XSLT produces the correct output.
+
+  Guidelines:
+  - Paste complete XML configuration snippet
+  - Show the expected structure after transformation
+  - Ensure the XML is valid
+
+================================================================================
+
+  Enter your expected output XML (or press Enter to skip, 'B' for Back, 'Q' to quit): _
+```
+
+**Decision Logic:**
+| User Input | Result | Next Step |
+|------------|--------|-----------|
+| XML content provided | `has_output = True` | → 2.1.4: Confirm Intent |
+| Empty (Enter pressed) | `has_output = False` | → 2.1.4: Confirm Intent |
+| 'N' or 'n' | `has_output = False` | → 2.1.4: Confirm Intent |
 
 ### 2.1.4: Confirm Intent
 
+**Interface:** Call `show_confirm_intent()` from [interface.py](../scripts/interface.py)
+
+For programmatic use:
+
+```python
+from interface import show_confirm_intent
+show_confirm_intent(intent="your intent description here")
 ```
-============================================================
-  Intent Summary
-============================================================
 
-Mode: Intent-Based Generation
+The interface displays:
 
-Intent: [parsed intent description]
-Intent Type: [classified type]
-
-Optional Input XML: [provided / not provided]
-Optional Output XML: [provided / not provided]
-
-Proceed with XSLT generation?
-  [Y] Yes - Generate XSLT
-  [E] Edit intent
-  [B] Back to input
-
-Enter your choice:
 ```
+================================================================================
+                    Mode 1: Intent-Based Generation
+================================================================================
+
+  Step 2.1.4: Confirm Intent
+
+  Your intent:
+  [parsed intent description]
+
+  Input XML provided: [Yes/No]
+  Output XML provided: [Yes/No]
+
+================================================================================
+
+  Confirm and proceed (Y/N/E/B/Q): _
+```
+
+**User Options:**
+| Option | Description |
+|--------|-------------|
+| Y | Proceed to Step 3 (Read Schema) |
+| N | Return to Step 2.1.1 (re-enter intent) |
+| E | Edit intent description |
+| B | Back to previous step |
+| Q | Quit
 
 ---
 
@@ -322,169 +393,248 @@ Reference: [workflow.md - Step 2.3](workflow.md#step-23-mode-3---validation-inpu
 
 Reference: [workflow.md - Step 2.3.1](workflow.md#step-231-search-changes)
 
+**Action:** Run `scripts/find_validation_app_changes.py`
+
+**Selection Logic:**
+- If user has commits → Show up to 3 of user's recent commits
+- If user has no commits → Show up to 3 of all users' recent commits
+
 ```
-============================================================
-  Validation Application Change-Based Generation
-============================================================
+=== Find Recent Validation App Changes for User: {username} ===
 
-Searching for validation rule changes...
+(Showing 3 commits from {'your recent commits' | 'recent commits'})
 
-Running: scripts/find_validation_app_changes.py
+┌─────┬────────────┬──────────────────┬─────────────────────────────────────────────────────────┬─────────────────────────────────┐
+│ #   │Changeset   │Date              │Description                                              │Validation App Files              │
+├─────┼────────────┼──────────────────┼─────────────────────────────────────────────────────────┼─────────────────────────────────┤
+│ 1   │ 698235     │ 2026-03-19 09:47 │ [BBN-353908]Adjust the rule to get the chip form cag...│ CSstBoardWorkModeStrategy.cpp    │
+│     │            │                  │                                                          │ CSstDimensionIntermediateS...    │
+│     │            │                  │                                                          │ CSwitchDebug.cpp                 │
+│     │            │                  │                                                          │ ... +5 more files               │
+├─────┼────────────┼──────────────────┼─────────────────────────────────────────────────────────┼─────────────────────────────────┤
+│ 2   │ 697562     │ 2026-03-17 13:44 │ [BBN-352898]Adjust TranslatorStrategyCategory.json. ...│ TranslatorStrategyCategory.json  │
+├─────┼────────────┼──────────────────┼─────────────────────────────────────────────────────────┼─────────────────────────────────┤
+│ 3   │ 697552     │ 2026-03-17 10:27 │ [BBN-352898]Adjust TranslatorStrategyCategory.json. ...│ TranslatorStrategyCategory.json  │
+└─────┴────────────┴──────────────────┴─────────────────────────────────────────────────────────┴─────────────────────────────────┘
 
-============================================================
-  Found Changesets
-============================================================
+Select option:
+  1, 2, 3       - Select single or multiple (comma-separated) changesets
+  4             - Input changeset(s) manually
+  <changeset>   - Direct input (e.g., 518388)
+  B             - Back to ChooseMode
+  Q             - Quit and exit
 
-[1] Changeset: 535200
-    App: switch_validator_app
-    Files: validation/rules/VsiMaxMacCountCheckRule.cpp
-    Description: Add MAC count validation for VSI
-
-[2] Changeset: 534100
-    App: switch_validator_app
-    Files: validation/rules/TranslatorStrategyCategory.json
-    Description: Update strategy mappings
-
-[3] Changeset: 532980
-    App: xpon_validator_app
-    Files: validation/rules/XponPortCheckRule.cpp
-    Description: Add PON port validation
-
-============================================================
-  Select Changesets
-============================================================
-
-Options:
-  [1], [2], [3] - Select single changeset
-  [1,2], [1,2,3] - Select multiple changesets
-  [4] - Manual input changeset number
-  [A] - Select all changesets
-  [Q] - Quit
-
-Enter your choice:
+Enter your choice: _
 ```
 
 ### 2.3.2: Select Changeset
 
 Reference: [workflow.md - Step 2.3.2](workflow.md#step-232-select-changeset)
 
-Same interface as 2.3.1 above.
+**User Selection Options:**
+| Option | Description |
+|--------|-------------|
+| `1`, `2`, `3` | Select single changeset from the list |
+| `1,2`, `1,2,3` | Select multiple changesets (comma-separated) |
+| `4` | Manually input changeset number (will prompt for input) |
+| Direct input | Enter changeset number directly (e.g., `698235`) |
+| `A` | Select ALL shown changesets |
+| `B` | Back to Choose Mode |
+| `Q` | Quit and return to main menu |
 
 ### 2.3.3: View Code Diff
 
 Reference: [workflow.md - Step 2.3.3](workflow.md#step-233-view-code-diff)
 
+**IMPORTANT:** 必须使用 `scripts/validation_app_diff.py` 脚本获取代码 diff，禁止直接使用 `hg diff` 等命令。
+
+**命令执行：**
+```bash
+cd /home/zhenac/fiber_code/sw
+timeout 60 python .cursor/skills/migration-xslt-generator/scripts/validation_app_diff.py <changeset> 2>&1
+```
+
+**输出示例：**
 ```
 ============================================================
-  Validation Application Change Code Diff
+  Validation App Code Diff Viewer
 ============================================================
 
-Changeset: 535200
-Node: abc123def456
-App: switch_validator_app
-Files: VsiMaxMacCountCheckRule.cpp
+Changeset Input: 683087
+Source: Direct input (not from ChangeList)
 
---------------------------------------------------------
-  Code Diff
---------------------------------------------------------
+Changeset: 683087
+Node:       1f571642b1328113987dcb3fe1d6b4d1f248afdd
+Date:       Thu, 04 Dec 2025 17:38:27 +0800
+Author:     feimal
+Description: BBN-331546: queue weight check update due to hw limitation for LLLT-A
 
-@@ -45,6 +45,12 @@ class VsiMaxMacCountCheckRule {
-+    void validate(const VsiConfig& config) override {
-+        auto macCount = config.getMacCount();
-+        if (macCount > MAX_MAC_COUNT) {
-+            throw ValidationException("MAC count exceeds limit");
-+        }
-+    }
-+}
+Modified Validation App Files (9):
+------------------------------------------------------------
 
---------------------------------------------------------
+[1] TranslatorStrategyCategory.json
+    Path: vobs/dsl/sw/y/build/apps/switch_validator_app/TranslatorStrategyCategory.json
+    Type: Configuration (JSON)
+    Changes: +9 / -0
 
-Detected Changes:
-  - Added new validation rule: VsiMaxMacCountCheckRule
-  - Validates MAC count against maximum
+------------------------------------------------------------
+[diff content...]
 
-Mapping Analysis:
-  - Strategy: ForwarderStrategy
-  - YANG Domain: l2forwarding
-  - Target Path: /bbf-l2-fwd:forwarding/forwarding-database
+[2] MixModeWeightCheckRule.cpp
+    Path: vobs/dsl/sw/y/src/switch_validator/logic/src/validationRules/prepareEnd/qos/fiber/TM/MixModeWeightCheckRule.cpp
+    Type: Validation Rule (C++)
+    Changes: +169 / -0
+
+------------------------------------------------------------
+[diff content...]
+
+============================================================
+  Summary
+============================================================
+
+Changeset:    683087
+Total Files:  9 files
+  - C++ Rule Files: 5
+  - JSON Configs:   4
+
+Total Add:    +191 lines
+Total Delete: -24 lines
+
+============================================================
+  Validation Rule Analysis
+============================================================
+
+Modified C++ Rules:
+  [1] MixModeWeightCheckRule.cpp (NEW)
+  [2] XponChannelPartitionStrategy.cpp
+  ...
+
+Modified JSON Configs:
+  [1] TranslatorStrategyCategory.json
+  [2] ValidationRuleCategory.json
+  ...
 
 ============================================================
 
-Options:
-  [Y] Accept mapping and continue
-  [E] Edit mapping
-  [B] Back to changeset list
-  [Q] Quit
+  Select Validation App File for XSLT Generation
+============================================================
+
+Please select an option:
+  1 - Analyze TranslatorStrategyCategory.json
+  2 - Analyze ValidationRuleCategory.json
+  3 - Analyze MixModeWeightCheckRule.cpp
+  ...
+  A - Analyze ALL 9 files
+  B - Back to changeset list
+  Q - Quit
 
 Enter your choice:
 ```
 
-### 2.3.4: Map to YANG
+**文件过滤逻辑：**
+- 只处理 **C++ 规则文件**（`.cpp` 文件）
+- JSON 配置文件（如 `TranslatorStrategyCategory.json`、`ValidationRuleCategory.json` 等）**不是逻辑代码**，无需关注
+- 核心关注新增或修改的 C++ 验证规则实现文件
 
-Reference: [workflow.md - Step 2.3.4](workflow.md#step-234-map-to-yang)
+### 2.3.4: Understand the Rule
+
+Reference: [workflow.md - Step 2.3.4](workflow.md#step-234-understand-the-rule)
+
+**Purpose:** 理解 C++ 规则的完整逻辑，找出与 YANG Schema 的关联。
+
+**关联分析流程：**
 
 ```
-============================================================
-  Code Diff to YANG Schema Mapping
-============================================================
+┌─────────────────────────────────────────────────────────────────────────┐
+│ 1. DmspDataDef.hpp 中的 YANG 类型映射                                     │
+├─────────────────────────────────────────────────────────────────────────┤
+│ typedef Yang::ietfInterfaces::interfaces::interface::bbfQosTm::tmRoot:: │
+│           childrenType::queues::lm_queue TmRootQueueList;               │
+│   → 指向: /if:interfaces/if:interface/bbf-qos-tm:tm-root/.../queues   │
+│   → IACM YANG: bbf-qos-traffic-mngt.yang                               │
+└─────────────────────────────────────────────────────────────────────────┘
 
-Input Files:
-  [1] VsiMaxMacCountCheckRule.cpp
-  [2] TranslatorStrategyCategory.json
+┌─────────────────────────────────────────────────────────────────────────┐
+│ 2. switch_validator_subscription.yang 中的规则订阅                       │
+├─────────────────────────────────────────────────────────────────────────┤
+│ MixModeWeightCheckRule 出现在以下订阅中:                                  │
+│   - /if:interfaces/if:interface (channel-partition-type)                │
+│   - /if:interfaces/if:interface/bbf-qos-tm:tm-root/.../queues          │
+│   - /if:interfaces/if:interface/bbf-qos-tm:tm-root/.../scheduler-node  │
+│   - /if:interfaces/if:interface/bbf-qos-tm:tm-root/.../child-scheduler-nodes │
+└─────────────────────────────────────────────────────────────────────────┘
 
-Mapping Results:
-
-[1] VsiMaxMacCountCheckRule.cpp
-    -> Translator Strategy: ForwarderStrategy
-    -> YANG Domain: l2forwarding
-    -> Related YANG Files:
-       - vobs/dsl/yang/IACM/BBF/L2FWD/bbf-l2-forwarding.yang
-       - vobs/dsl/yang/deviations/l2forwarding/...-dev.yang
-
-[2] TranslatorStrategyCategory.json
-    -> Modified Strategy Mappings:
-       - VsiMaxMacCountCheckRule -> ForwarderStrategy (new)
-    -> Affected YANG Domains: l2forwarding
-
-============================================================
-
-Detected YANG Files to Process:
-  [1] bbf-l2-forwarding.yang
-  [2] nokia-bbf-l2-forwarding-l2forwarding-dev.yang
-
-============================================================
-
-Options:
-  [Y] Accept and continue
-  [E] Edit mapping
-  [B] Back
-
-Enter your choice:
+┌─────────────────────────────────────────────────────────────────────────┐
+│ 3. 关联的 IACM YANG 文件                                                 │
+├─────────────────────────────────────────────────────────────────────────┤
+│ [1] bbf-qos-traffic-mngt.yang                                           │
+│     路径: IACM/BBF/QOS/bbf-qos-traffic-mngt.yang                        │
+│     相关节点:                                                            │
+│       grouping scheduling-gen-attr {                                     │
+│         leaf weight { type scheduling-weight; }  ← MAX_MIX_MODE_WEIGHT=215 │
+│       }                                                                 │
+│                                                                          │
+│ [2] nokia-sdan-qos-enhanced-scheduling-extension.yang                   │
+│     路径: IACM/NOKIA/QOS/nokia-sdan-qos-enhanced-scheduling-extension.yang │
+│     相关节点:                                                            │
+│       list prio-to-weight-profile {                                     │
+│         leaf default-weight { ... }  ← 范围: 1-215                      │
+│         list mapping-entry {                                           │
+│           leaf weight { ... }  ← 范围: 1-215                             │
+│         }                                                               │
+│       }                                                                 │
+└─────────────────────────────────────────────────────────────────────────┘
 ```
 
-### 2.3.5: Select File
+**Step 3 无需确认：** 理解完 Rule 后，直接进入 Step 4，不需要额外确认步骤。
+
+### 2.3.5: Select Rule Files
 
 Reference: [workflow.md - Step 2.3.5](workflow.md#step-235-select-file)
 
+**输出示例：**
 ```
-============================================================
-  Select File
-============================================================
+================================================================================
+                              Step 2.3.5: Select Rule Files
+================================================================================
 
-Changeset: 535200
-Modified Files: 2
+  请选择要生成 XSLT 的规则文件：
 
-[1] VsiMaxMacCountCheckRule.cpp (C++ Rule)
-[2] TranslatorStrategyCategory.json (JSON Config)
+  ┌─────┬───────────────────────────────────────────��─────────────────────┬──────────────┐
+  │ #   │ Rule File                                                         │ Changes      │
+  ├─────┼─────────────────────────────────────────────────────────────────┼──────────────┤
+  │ 1   │ MixModeWeightCheckRule.cpp                                       │ +169 lines   │
+  │     │ MixModeWeightCheckRule.hpp                                       │ +26 lines    │
+  ├─────┼─────────────────────────────────────────────────────────────────┼──────────────┤
+  │ 2   │ XponChannelPartitionStrategy.cpp                                 │ +118 / -3    │
+  ├─────┼─────────────────────────────────────────────────────────────────┼──────────────┤
+  │ 3   │ ValidationRuleInit.cpp                                           │ +2 lines     │
+  ├─────┼─────────────────────────────────────────────────────────────────┼──────────────┤
+  │ 4   │ TmRootSchedulerModeAndTc2QInfoContext.cpp                        │ +7 lines     │
+  ├─────┼─────────────────────────────────────────────────────────────────┼──────────────┤
+  │ 5   │ BPEthTmTC2QAndQCheck.cpp                                         │ +25 / -21    │
+  ├─────┼─────────────────────────────────────────────────────────────────┼──────────────┤
+  │ 6   │ CSstTc2QueueMappingCheckRules.cpp                                │ +21 lines    │
+  └─────┴─────────────────────────────────────────────────────────────────┴──────────────┘
 
-Options:
-  [1], [2] - Select specific file
-  [A] - Select ALL files
-  [B] - Back to changeset list
-  [Q] - Quit
+  Related YANG Files (auto-detected):
+    - bbf-qos-traffic-mngt.yang (IACM/BBF/QOS/)
+    - nokia-sdan-qos-enhanced-scheduling-extension.yang (IACM/NOKIA/QOS/)
+    - bbf-qos-scheduler.yang (IACM/BBF/QOS/)
 
-Enter your choice:
+================================================================================
+
+  请输入选择 (1-6, 逗号分隔多选, A=全部, Q=退出): _
 ```
+
+**User Selection Options:**
+| Option | Description |
+|--------|-------------|
+| `1` | 选择单个规则文件 |
+| `1,2` | 选择多个规则文件（逗号分隔） |
+| `A` | 选择所有 C++ 规则文件 |
+| `B` | Back to changeset list |
+| `Q` | Quit |
 
 ```
 --------------------------------------------------------
@@ -520,176 +670,196 @@ Enter your choice:
 
 Reference: [workflow.md - Step 2.4](workflow.md#step-24-mode-4---file-input)
 
+Source: [interface.py - show_file_input()](../scripts/interface.py)
+
 ### 2.4.1: Receive File(s)
 
+For programmatic use, call:
+
+```python
+from interface import show_file_input
+show_file_input()
 ```
-============================================================
-  File-Based Generation
-============================================================
 
-Step 1: Provide your file(s)
-----------------------------------
-You can provide files in two ways:
+The interface displays:
 
-1. File Path: Enter the full or relative path to the file
-   Example: vobs/dsl/validation/rules/VsiMaxMacCountCheckRule.cpp
+```
+================================================================================
+|                    Mode 4: File-Based Generation
+================================================================================
 
-2. Paste Content: Paste the file content directly in chat
+  Step 2.4: File Input
 
-Supported file types:
-  - C++ Rule Files: *CheckRule.cpp, *Validator.cpp
-  - Deviation YANG: *-dev.yang
-  - IACM YANG: bbf-*.yang
+  Please provide the file(s) you want to use for XSLT generation:
 
-Multiple files: Separate paths with comma
+  Supported File Types:
 
-Enter file path(s) or paste content:
->
+  | File Type         | Description                    | Example                          |
+  |-------------------|--------------------------------|----------------------------------|
+  | C++ Rule File     | Validation rule class file     | *CheckRule.cpp, *Validator.cpp   |
+  | Deviation YANG    | Full deviation YANG file       | *-dev.yang                       |
+  | IACM YANG         | Full IACM YANG file            | bbf-qos-tm.yang                  |
+
+  Input Methods:
+
+  | Method         | Description                        | Example                          |
+  |----------------|------------------------------------|----------------------------------|
+  | File Path      | Full or relative path to file       | vobs/dsl/validation/rules/...    |
+  | Paste          | Direct paste of file content        | (Paste entire file content)      |
+  | Multiple Files | Comma-separated paths               | file1.cpp, file2.yang            |
+
+================================================================================
+
+  Enter file path(s) or paste file content (comma-separated for multiple files): _
 ```
 
 ### 2.4.2: Identify Type
 
+Reference: [interface.py - show_identify_type()](../scripts/interface.py)
+
+For programmatic use, call:
+
+```python
+from interface import show_identify_type
+
+# For C++ Rule
+show_identify_type(
+    file_type='cpp_rule',
+    file_path='vobs/dsl/validation/rules/VsiMaxMacCountCheckRule.cpp',
+    details={
+        'rule_class': 'VsiMaxMacCountCheckRule',
+        'validation_logic': 'MAC count validation for VSI',
+        'yang_domain': 'l2forwarding'
+    }
+)
+
+# For Deviation YANG
+show_identify_type(
+    file_type='deviation_yang',
+    file_path='vobs/dsl/yang/deviations/qos-fiber/nokia-bbf-qos-traffic-mngt-qos-fiber-dev.yang',
+    details={
+        'target_module': 'bbf-qos-tm',
+        'deviation_count': 3
+    }
+)
+```
+
 #### Type 1: C++ Validation Rule (New Validation)
 
 ```
-============================================================
-  Identified: C++ Validation Rule
-============================================================
+================================================================================
+|                    Mode 4: File-Based Generation
+================================================================================
 
-File: VsiMaxMacCountCheckRule.cpp
-Rule Class: VsiMaxMacCountCheckRule
-File Type: C++ Validation Rule (NEW)
+  Step 2.4.2: Identified File Type
 
-Extracted Information:
-  - Validation Type: MAC count validation
-  - Target Entity: VSI (Virtual Switching Instance)
-  - Validation Logic: Check MAC count against maximum limit
+  Type: C++ Validation Rule (New Validation)
 
-YANG Domain Mapping:
-  - Strategy: ForwarderStrategy
-  - Domain: l2forwarding
-  - Target Path: /bbf-l2-fwd:forwarding/forwarding-database
+  File: vobs/dsl/validation/rules/VsiMaxMacCountCheckRule.cpp
 
-Related YANG Files to Load:
-  [1] bbf-l2-forwarding.yang
-  [2] nokia-bbf-l2-forwarding-l2forwarding-dev.yang
+  Details:
+    Rule Class: VsiMaxMacCountCheckRule
+    Validation Logic: MAC count validation for VSI
+    YANG Domain: l2forwarding
 
-============================================================
+================================================================================
 
-Options:
-  [Y] Accept and continue
-  [E] Edit/Add more files
-  [B] Back to file input
-  [Q] Quit
-
-Enter your choice:
+  Confirm file type (Y/N/E/B/Q): _
 ```
 
 #### Type 2: Deviation YANG (Full Logic)
 
 ```
-============================================================
-  Identified: Deviation YANG File
-============================================================
+================================================================================
+|                    Mode 4: File-Based Generation
+================================================================================
 
-File: nokia-bbf-qos-traffic-mngt-qos-fiber-dev.yang
-File Type: Deviation YANG (Full File)
+  Step 2.4.2: Identified File Type
 
-Deviations Found:
-  [1] deviation bbf-qos-tm:bac-entry/max-queue-size
-        - Action: deviate add default "9600"
-  [2] deviation bbf-qos-tm:bac-entry/priority
-        - Action: deviate add must ". >= 0"
-  [3] deviation bbf-qos-tm:tm-profiles
-        - Action: deviate not-supported
+  Type: Deviation YANG (Full Logic)
 
-Affected YANG Modules:
-  [1] bbf-qos-tm (IACM)
+  File: nokia-bbf-qos-traffic-mngt-qos-fiber-dev.yang
 
-Related YANG Files to Load:
-  [1] bbf-qos-tm.yang (IACM)
-  [2] nokia-bbf-qos-traffic-mngt-qos-fiber-dev.yang (this file)
+  Details:
+    Target Module: bbf-qos-tm
+    Deviation Count: 3
 
-============================================================
+================================================================================
 
-Options:
-  [Y] Accept and continue
-  [E] Edit/Add more files
-  [B] Back to file input
-  [Q] Quit
-
-Enter your choice:
+  Confirm file type (Y/N/E/B/Q): _
 ```
 
 ### 2.4.3: Read Related YANG
 
+Reference: [workflow.md - Step 2.4.3](workflow.md#step-243-read-related-yang)
+
 ```
-============================================================
-  Reading Related YANG Schema
-============================================================
+================================================================================
+|                    Mode 4: File-Based Generation
+================================================================================
 
-Loading YANG files...
+  Step 2.4.3: Reading Related YANG Schema
 
-Reading: vobs/dsl/yang/IACM/bbf-l2-forwarding.yang
-Reading: vobs/dsl/yang/deviations/l2forwarding/nokia-bbf-l2-forwarding-l2forwarding-dev.yang
+  Loading YANG files...
 
-[Loading schema files...]
+  Reading: vobs/dsl/yang/IACM/bbf-qos-tm.yang
+  Reading: vobs/dsl/yang/deviations/qos-fiber/nokia-bbf-qos-traffic-mngt-qos-fiber-dev.yang
 
-Schema loaded successfully.
+  [Loading schema files...]
 
-Schema Context:
-- Module: bbf-l2-forwarding (IACM)
-- Target Paths: /forwarding/forwarding-database/...
-- Namespace: bbf-l2-fwd
+  Schema loaded successfully.
 
-============================================================
+================================================================================
 
-Options:
+  Options:
   [Y] Continue to analysis
   [V] View schema details
   [B] Back
 
-Enter your choice:
+  Enter your choice:
 ```
 
 ### 2.4.4: Confirm Files
 
-```
-============================================================
-  Identified Files Summary
-============================================================
+Reference: [interface.py - show_confirm_files()](../scripts/interface.py)
 
-Type: C++ Validation Rule (NEW VALIDATION)
+For programmatic use, call:
 
-Provided Files:
-  - VsiMaxMacCountCheckRule.cpp
+```python
+from interface import show_confirm_files
 
-Identified Rule: VsiMaxMacCountCheckRule
-  - MAC count validation for VSI
-  - Mapped to YANG Domain: l2forwarding
-
-Related YANG Files:
-  [1] bbf-l2-forwarding.yang
-  [2] nokia-bbf-l2-forwarding-l2forwarding-dev.yang
-
-Changes to Generate:
-  [1] New validation rule for MAC count check
-      - Requires: Add configuration validation for existing VSI entries
-      - Pattern: ADD_VALIDATION_RULE
-
-============================================================
-
-Options:
-  [Y] Accept and continue to Step 3
-  [E] Edit/Add more files
-  [B] Back to file input
-  [Q] Quit
-
-Enter your choice:
+show_confirm_files(
+    files=[
+        'vobs/dsl/yang/deviations/qos-fiber/nokia-bbf-qos-traffic-mngt-qos-fiber-dev.yang'
+    ],
+    file_type='deviation_yang',
+    related_yang=[
+        'bbf-qos-tm.yang',
+        'nokia-bbf-qos-traffic-mngt-qos-fiber-dev.yang'
+    ]
+)
 ```
 
----
+```
+================================================================================
+|                    Mode 4: File-Based Generation
+================================================================================
 
+  Step 2.4.4: Confirm Files
+
+  Type: Deviation YANG (Full Logic)
+
+  Identified Files:
+    [1] vobs/dsl/yang/deviations/qos-fiber/nokia-bbf-qos-traffic-mngt-qos-fiber-dev.yang
+
+  Related YANG Files:
+    [1] bbf-qos-tm.yang
+    [2] nokia-bbf-qos-traffic-mngt-qos-fiber-dev.yang
+
+================================================================================
+
+  Confirm and proceed (Y/N/E/B/Q): _
+```
 ## Step 3: Analysis Interface
 
 Reference: [workflow.md - Step 3](workflow.md#step-3-analyze-changes)
@@ -842,21 +1012,28 @@ XSLT Generated Successfully.
 
 ---
 
-## Step 6: User Feedback Loop
+## Step 7: User Feedback Loop
 
-Reference: [workflow.md - Step 6](workflow.md#step-6-user-feedback-loop)
+Reference: [workflow.md - Step 7](workflow.md#step-7-user-feedback-loop)
 
-### Generated XSLT Display
+### 7.1: XSLT Review Interface
 
 ```
 ============================================================
-  Generated XSLT
+  Step 7.1: Review Generated XSLT
 ============================================================
+
+Changeset: [changeset号]
+Issue: [issue号]
+YANG File: [yang文件名]
+
+Generated XSLT:
+------------------------------------------------------------
 
 <?xml version="1.0" encoding="UTF-8"?>
 <xsl:stylesheet version="1.0"
     xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
-    xmlns:bbf-qos-tm="urn:bbf:yang:bbf-qos-tm">
+    xmlns:bbf-qos-tm="urn:bbf:yang:bbf-qos-traffic-mngt">
 
     <xsl:strip-space elements="*"/>
     <xsl:output method="xml" indent="yes"/>
@@ -869,11 +1046,10 @@ Reference: [workflow.md - Step 6](workflow.md#step-6-user-feedback-loop)
         </xsl:copy>
     </xsl:template>
 
-    <!-- Add default max-queue-size if missing -->
-    <xsl:template match="bbf-qos-tm:bac-entry[not(bbf-qos-tm:max-queue-size)]">
+    <!-- Handle bac-entry max-queue-size -->
+    <xsl:template match="bbf-qos-tm:bac-entry">
         <xsl:copy>
             <xsl:copy-of select="@*"/>
-            <xsl:element name="bbf-qos-tm:max-queue-size">9600</xsl:element>
             <xsl:apply-templates select="node()"/>
         </xsl:copy>
     </xsl:template>
@@ -881,57 +1057,170 @@ Reference: [workflow.md - Step 6](workflow.md#step-6-user-feedback-loop)
 </xsl:stylesheet>
 
 ============================================================
-  Feedback
+  Feedback Options
 ============================================================
 
-Please review the generated XSLT above.
+  [Enter]     - Accept XSLT, proceed to save
+  [E]         - Edit/Modify XSLT (will prompt for modification details)
+  [C]         - Comment & Return to Step 4 (Submit feedback, re-analyze)
+  [Q]         - Quit and discard
 
-Options:
-  - Enter modification instructions
-    (e.g., "add namespace", "change path", "add condition")
-  - Enter 'S' or 'save' if satisfied with the generated XSLT
-
-Enter your feedback:
+Enter your choice:
 >
 ```
 
-### Feedback Confirmation
+### 7.2: Modification Interface
+
+**Trigger:** User enters 'E' or provides modification instructions
 
 ```
 ============================================================
-  Feedback Processed
+  Step 7.2: Modify XSLT
 ============================================================
 
-Modifications applied:
-  - Added namespace declaration for bbf-qos-tm
+Current XSLT:
+[显示当前XSLT]
+
+============================================================
+  Please describe your modification:
+============================================================
+
+Examples:
+  - "change namespace to xxx"
+  - "add condition for node /path/to/node"
+  - "set default value to 10000"
+  - "remove this template"
+  - "add xmlns for module xxx"
+
+Enter modification: [等待用户输入]
+```
+
+### Modification Result Display
+
+```
+============================================================
+  Modification Applied
+============================================================
+
+Change: [描述修改内容]
+Status: Success / Failed
 
 Updated XSLT:
+------------------------------------------------------------
 
 <?xml version="1.0" encoding="UTF-8"?>
 <xsl:stylesheet version="1.0"
     xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
-    xmlns:bbf-qos-tm="urn:bbf:yang:bbf-qos-tm"
-    xmlns:ext="http://example.com/xslt-utils">
+    ...>
 
-    <!-- ... updated content ... -->
+    [显示修改后的XSLT]
 
 </xsl:stylesheet>
 
 ============================================================
 
-Options:
-  [S] Save - Accept and save to file
-  [M] Modify - Enter more feedback
-  [Q] Quit without saving
+Press Enter to continue to review...
+```
+
+### Feedback Loop Continuation
+
+After modification, return to Step 7.1 for re-review:
+
+```
+============================================================
+  Step 7.1: Review Generated XSLT (Updated)
+============================================================
+
+Changeset: [changeset号]
+Issue: [issue号]
+
+Modified XSLT:
+------------------------------------------------------------
+
+[显示更新后的XSLT]
+
+============================================================
+  Feedback Options
+============================================================
+
+  [Enter]     - Accept XSLT, proceed to save
+  [E]         - Edit/Modify XSLT (will prompt for modification details)
+  [C]         - Comment & Return to Step 4 (Submit feedback, re-analyze)
+  [Q]         - Quit and discard
 
 Enter your choice:
+>
+```
+
+### 7.3: Comment & Return to Step 4 Interface
+
+**Trigger:** User enters 'C' when not satisfied with current XSLT
+
+```
+============================================================
+  Step 7.3: Submit Comment & Return to Step 4
+============================================================
+
+Current XSLT:
+[显示当前XSLT]
+
+============================================================
+  Describe Your Feedback
+============================================================
+
+Please describe what needs to be changed or improved:
+
+Examples:
+  - "The namespace should be bbf-qos-tm instead of xxx"
+  - "Need to handle the case when admin-status is down"
+  - "This template should also match /interface/channel"
+  - "The xpath expression is incorrect for this node"
+  - "Missing condition for optional nodes"
+
+Enter your comment: [等待用户输入]
+```
+
+**After Comment Submitted:**
+
+```
+============================================================
+  Comment Submitted
+============================================================
+
+Comment: [用户输入的反馈内容]
+
+Status: Saved
+
+Your feedback will be used to re-analyze the changes
+and generate a better XSLT in the next iteration.
+
+Press Enter to return to Step 4 (Analyze Changes)...
+```
+
+**Flow After Comment:**
+
+```
+┌─────────────────────────────────────────────────────────────────────┐
+│  Step 7.3: Submit Comment                                          │
+└─────────────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+┌─────────────────────────────────────────────────────────────────────┐
+│  Return to Step 4: Analyze Changes                                   │
+│  - Re-analyze the input with user feedback                          │
+│  - Consider the comment in next XSLT generation                     │
+└─────────────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+                         Step 4 → Step 5 → Step 6 → Step 7.1
+                         (重新生成 XSLT，用户可以继续反馈)
 ```
 
 ---
 
-## Step 7: Save Interface
+## Step 8: Save Interface
 
-Reference: [workflow.md - Step 7](workflow.md#step-7-save-xslt-to-file)
+Reference: [workflow.md - Step 8](workflow.md#step-8-save-xslt-to-file)
 
 ### Save Prompt
 
@@ -1021,9 +1310,9 @@ Enter your choice:
 
 ---
 
-## Step 8: Board Integration
+## Step 9: Board Integration
 
-Reference: [workflow.md - Step 8](workflow.md#step-8-board-integration-post-save)
+Reference: [workflow.md - Step 9](workflow.md#step-9-board-integration-post-save)
 
 ### Board Integration Prompt
 

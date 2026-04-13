@@ -6,7 +6,6 @@ Usage:
     python find_validation_app_changes.py
 
 This script queries Mercurial for recent commits that modified validation app files.
-Cross-platform compatible (Windows, Linux, macOS).
 """
 
 import subprocess
@@ -30,7 +29,7 @@ VALIDATION_PATTERNS = [
 
 # File patterns to include
 INCLUDE_PATTERNS = r'\.(cpp|json)$'
-INCLUDE_APPS = r'(switch_validator_app|xpon_validator_app|clock_validator_app|switch_validator/|xpon_validator/|TranslatorStrategy|ValidationRule)'
+INCLUDE_APPS = r'(switch_validator_app|xpon_validator_app|clock_validator_app|switch_validator/|xpon_validator/)'
 
 
 def run_hg_command(args: List[str], cwd: str = WORKSPACE) -> Tuple[str, int]:
@@ -63,7 +62,7 @@ def get_current_user() -> str:
     return os.environ.get("USER", os.environ.get("USERNAME", "zhenac"))
 
 
-def find_validation_changes(limit: int = 50, user: Optional[str] = None) -> List[Dict]:
+def find_validation_changes(limit: int = 50) -> List[Dict]:
     """Find recent commits with validation app file changes."""
     commits = []
     
@@ -86,7 +85,7 @@ def find_validation_changes(limit: int = 50, user: Optional[str] = None) -> List
         
         # file_mods is the last field and may contain multiple files separated by spaces
         parts = line.split('|')
-        if len(parts) < 5:
+        if len(parts) < 6:
             continue
         
         rev = parts[0]
@@ -109,13 +108,23 @@ def find_validation_changes(limit: int = 50, user: Optional[str] = None) -> List
         
         # Remove duplicates and count
         val_files = list(set(val_files))
+        val_count = len(val_files)
         
-        # Clean date
+        if val_count == 0:
+            continue
+        
+        # Build file list with basenames (unique)
+        file_list = '|'.join([os.path.basename(f) for f in val_files])
+        
+        # Clean date (remove timezone)
         date_clean = re.sub(r'\s+[+-]?\d{4}$', '', date)
         
         # Check if user's own commit
-        user_marker = f"({author})"
-        is_own = author == user
+        is_own = author == get_current_user()
+        if is_own:
+            user_marker = "(you)"
+        else:
+            user_marker = f"({author})"
         
         commits.append({
             'rev': rev,
@@ -123,147 +132,115 @@ def find_validation_changes(limit: int = 50, user: Optional[str] = None) -> List
             'date': date_clean,
             'desc': desc,
             'author': author,
-            'files': val_files,
-            'file_count': len(val_files),
-            'is_own': is_own
+            'user_marker': user_marker,
+            'is_own': is_own,
+            'file_count': val_count,
+            'file_list': file_list,
+            'files': val_files  # Keep full paths for reference
         })
     
     return commits
 
 
-def select_commits_for_display(commits: List[Dict], max_display: int = 3) -> List[Dict]:
-    """Select commits to display: user's first, then others."""
+def select_commits_for_display(commits: List[Dict], max_display: int = 3) -> Tuple[List[Dict], str]:
+    """Select commits to display based on user ownership."""
     user_commits = [c for c in commits if c['is_own']]
-    other_commits = [c for c in commits if not c['is_own']]
-    
+    all_commits = commits  # Already sorted by hg (newest first)
+
     selected = []
     source = ""
-    
-    if len(user_commits) >= max_display:
+
+    if len(user_commits) > 0:
+        # User has commits - show only user's commits
         selected = user_commits[:max_display]
         source = "your recent commits"
     else:
-        # Add user's commits first
-        for c in user_commits:
-            selected.append(c)
-        
-        # Fill up with others
-        needed = max_display - len(selected)
-        for c in other_commits:
-            if len(selected) >= max_display:
-                break
-            if c not in selected:
-                selected.append(c)
-        
-        if len(user_commits) > 0:
-            source = "your recent + others"
-        else:
-            source = "recent commits"
-    
+        # User has no commits - show all users' recent commits
+        selected = all_commits[:max_display]
+        source = "recent commits"
+
     return selected, source
 
 
-def print_changetable(commits: List[Dict], source: str) -> None:
-    """Print commits in a formatted table."""
+def build_table(commits: List[Dict], source: str) -> None:
+    """Build and print the commits table using printf-style formatting."""
     if not commits:
         print("No commits with validation app (.cpp/.json) files found")
         return
-    
+
     print(f"(Showing {len(commits)} commits from {source})")
     print()
-    
-    # Calculate column widths
+
+    # Column widths: content-only (no padding)
     col_widths = {
-        'idx': 3,
-        'rev': 10,
-        'date': 16,
-        'desc': 0,
-        'file': 14
+        'idx': 3,      # #
+        'rev': 10,     # Changeset
+        'date': 16,    # Date
+        'desc': 0,     # Description + user marker
+        'file': 14     # Validation App Files
     }
-    
+
     max_desc_len = 0
     max_file_len = 14
-    
+
     for commit in commits:
-        desc_with_marker = f"{commit['desc']} ({commit['author']})"
+        desc_with_marker = f"{commit['desc']} {commit['user_marker']}"
         max_desc_len = max(max_desc_len, len(desc_with_marker))
-        
-        for f in commit['files']:
-            basename = os.path.basename(f)
-            max_file_len = max(max_file_len, len(basename))
-    
-    col_widths['desc'] = min(max_desc_len, 65)
-    
-    # Build table
+
+        files = [f for f in commit['file_list'].split('|') if f]
+        for fname in files[:3]:
+            max_file_len = max(max_file_len, len(fname))
+
+    col_widths['desc'] = min(max_desc_len, 80)
+    col_widths['file'] = min(max_file_len, 35)
+
     PAD = 2
     C = {k: v + PAD for k, v in col_widths.items()}
-    
-    def build_border(char: str, join_char: str) -> str:
+
+    # Build borders
+    def build_border(join_char: str, start_char: str, end_char: str) -> str:
         parts = []
         for key in ['idx', 'rev', 'date', 'desc', 'file']:
-            parts.append(char * C[key])
-        return join_char.join(parts)
-    
-    top = "┌" + build_border("─", "┬") + "┐"
-    mid = "├" + build_border("─", "┼") + "┤"
-    bot = "└" + build_border("─", "┴") + "┘"
-    
-    fmt = "│{idx:<{c_idx}}│{rev:<{c_rev}}│{date:<{c_date}}│{desc:<{c_desc}}│{file:<{c_file}}│"
-    
+            char = "─" * C[key]
+            parts.append(char)
+        return start_char + join_char.join(parts) + end_char
+
+    top = build_border("┬", "┌", "┐")
+    mid = build_border("┼", "├", "┤")
+    bot = build_border("┴", "└", "┘")
+
+    # Print table header
     print(top)
-    print(fmt.format(
-        idx=" #",
-        rev="Changeset",
-        date="Date",
-        desc="Description",
-        file="Validation Files",
-        **C
-    ))
+    print(f"│{' #':<{C['idx']}}│{'Changeset':<{C['rev']}}│{'Date':<{C['date']}}│{'Description':<{C['desc']}}│{'Validation App Files':<{C['file']}}│")
     print(mid)
-    
+
+    # Print each commit with multiple file rows
+    first_commit = True
     for idx, commit in enumerate(commits, 1):
-        desc_with_marker = f"{commit['desc']} ({commit['author']})"
+        desc_with_marker = f"{commit['desc']} {commit['user_marker']}"
         if len(desc_with_marker) > col_widths['desc']:
             desc_with_marker = desc_with_marker[:col_widths['desc']-3] + "..."
-        
-        files = commit['files']
-        first_file = os.path.basename(files[0]) if files else ""
-        
-        print(fmt.format(
-            idx=f" {idx}",
-            rev=f" {commit['rev']}",
-            date=f" {commit['date']}",
-            desc=f" {desc_with_marker}",
-            file=f" {first_file}",
-            **C
-        ))
-        
-        # Remaining files (show at most 3)
+
+        files = [f for f in commit['file_list'].split('|') if f]
+
+        # Print separator before commit (except first)
+        if not first_commit:
+            print(mid)
+        first_commit = False
+
+        # First row: commit info + first file
+        first_file = files[0] if files else ""
+        print(f"│ {idx:<{C['idx']-1}}│ {commit['rev']:<{C['rev']-1}}│ {commit['date']:<{C['date']-1}}│ {desc_with_marker:<{C['desc']-1}}│ {first_file:<{C['file']-1}} │")
+
+        # Remaining file entries (one per line), show at most 3
         for j in range(1, min(len(files), 3)):
-            basename = os.path.basename(files[j])
-            print(fmt.format(
-                idx="",
-                rev="",
-                date="",
-                desc="",
-                file=f" {basename}",
-                **C
-            ))
-        
+            print(f"│{' ' * C['idx']}│{' ' * C['rev']}│{' ' * C['date']}│{' ' * C['desc']}│ {files[j]:<{C['file']-1}} │")
+
         # More files indicator
         if len(files) > 3:
-            print(fmt.format(
-                idx="",
-                rev="",
-                date="",
-                desc="",
-                file=f" ... +{len(files) - 3} more files",
-                **C
-            ))
-        
-        if idx < len(commits):
-            print(mid)
-    
+            more_msg = f"... +{len(files) - 3} more files"
+            print(f"│{' ' * C['idx']}│{' ' * C['rev']}│{' ' * C['date']}│{' ' * C['desc']}│ {more_msg:<{C['file']-1}} │")
+
     print(bot)
 
 
@@ -296,27 +273,26 @@ def run_validation_diff(changesets: str) -> int:
 
 def main():
     """Main entry point."""
-    print()
-    print("=== Find Recent Validation App Changes ===")
-    print()
-    
     user = get_current_user()
-    print(f"User: {user}")
-    print()
     
+    print()
+    print(f"=== Find Recent Validation App Changes for User: {user} ===")
+    print()
+
     # Find validation changes
-    commits = find_validation_changes(limit=50, user=user)
+    commits = find_validation_changes(limit=50)
     
     if not commits:
-        print("No commits with validation app files found")
+        print("No commits with validation app (.cpp/.json) files found")
         sys.exit(1)
     
     # Select commits for display
     selected_commits, source = select_commits_for_display(commits, max_display=3)
-    print_changetable(selected_commits, source)
     
-    # Interactive selection loop
+    # Interactive loop (same as shell script)
     while True:
+        build_table(selected_commits, source)
+        
         print()
         print("Select option:")
         print("  1, 2, 3       - Select single or multiple (comma-separated) changesets")
@@ -357,6 +333,19 @@ def main():
             
             exit_code = run_validation_diff(manual_input)
             
+            if exit_code == 2:
+                continue
+            elif exit_code in (0, 1):
+                sys.exit(exit_code)
+            elif exit_code == 3:
+                continue
+            else:
+                sys.exit(exit_code)
+        
+        elif choice.upper() == 'A':
+            # Select ALL changesets
+            all_revs = ",".join([c['rev'] for c in selected_commits])
+            exit_code = run_validation_diff(all_revs)
             if exit_code == 2:
                 continue
             elif exit_code in (0, 1):
@@ -419,9 +408,9 @@ def main():
             
             if exit_code == 0:
                 print()
-                print("=" * 60)
+                print("============================================================")
                 print("  Validation App Changes Detected")
-                print("=" * 60)
+                print("============================================================")
                 print()
                 print(f"Changeset: {choice}")
                 print()
@@ -443,9 +432,9 @@ def main():
                 print()
                 
                 if confirm_choice.upper() == 'G':
-                    print("=" * 60)
+                    print("============================================================")
                     print("  XSLT Generation via AI Agent")
-                    print("=" * 60)
+                    print("============================================================")
                     print()
                     print(f"Changeset: {choice}")
                     print()
